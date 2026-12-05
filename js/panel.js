@@ -18,19 +18,25 @@ export class StudioPanel {
         this.onlyFavorites = false;
         this.activePreset = "";
         this.cardSignature = "";
+        this.epoch = 0;
+        this.libraryRequest = 0;
     }
     async guard(action) {
-        try { await action(); } catch (error) { if (this.notice) this.notice.textContent = error.message; }
+        const epoch = this.epoch;
+        try { await action(); } catch (error) { if (epoch === this.epoch && this.root) this.notice.textContent = error.message; }
     }
     async bind(node) {
-        if (this.node === node && this.state && this.state.widget("config_json").value === JSON.stringify(this.state.config)
-            && this.state.widget("seed").value === this.state.config.seed) { this.render(); return; }
+        if (this.node === node && this.state?.matchesNodeWidgets()) { this.render(); return; }
+        this.epoch++;
         this.state?.dispose();
         this.node = node;
-        this.category = node.properties?.aps_ui?.category || "character";
-        this.query = node.properties?.aps_ui?.query || "";
+        const ui = node.properties?.aps_ui;
+        this.category = CATEGORIES.some(([id]) => id === ui?.category) ? ui.category : "character";
+        this.query = typeof ui?.query === "string" ? ui.query : "";
         this.activePreset = "";
         this.cardSignature = "";
+        if (this.presetName) this.presetName.value = "";
+        if (this.presetSelect) this.presetSelect.value = "";
         try {
             this.state = new StudioState(node, this.request, () => this.render());
             this.render();
@@ -38,7 +44,8 @@ export class StudioPanel {
         } catch (error) { this.state = null; this.render(); if (this.notice) this.notice.textContent = error.message; }
     }
     mount(container) {
-        if (this.root) this.root.remove();
+        if (this.root?.parentElement === container) { this.render(); return; }
+        if (this.root) this.unmount();
         this.cardSignature = "";
         this.root = el("section", "aps-studio");
         this.root.setAttribute("aria-label", "Anime Prompt Studio");
@@ -79,13 +86,22 @@ export class StudioPanel {
             button("导出", () => this.guard(() => { this.state.ready(); downloadJSON({ schema_version: 1, name: this.presetName.value || "APS 搭配", config: this.state.config }, "aps-preset.json"); })));
         this.importInput = el("input"); this.importInput.type = "file"; this.importInput.accept = ".json,application/json"; this.importInput.hidden = true;
         this.importInput.addEventListener("change", () => this.guard(async () => {
-            const file = this.importInput.files?.[0]; if (!file) return;
+            const input = this.importInput;
+            const file = input.files?.[0]; if (!file) return;
+            const state = this.state, epoch = this.epoch, version = state?.version;
+            if (!state) throw new Error("先从 Composer 节点打开工作室");
+            const widgets = state.widgetSnapshot();
+            const current = () => this.epoch === epoch && this.state === state && state.version === version && state.widgetSnapshot() === widgets;
             if (file.size > 256 * 1024) throw new Error("预设文件不能超过 256 KiB");
-            const data = JSON.parse(await file.text());
-            const result = await this.request("/generate", { config: data.config ?? data });
-            this.activePreset = ""; this.presetSelect.value = "";
-            this.presetName.value = typeof data.name === "string" ? data.name : "导入的搭配";
-            this.state.load(result.metadata.config); this.importInput.value = "";
+            try {
+                const data = JSON.parse(await file.text());
+                if (!current()) throw new Error("节点或配置已变化，请重新导入预设");
+                const result = await this.request("/generate", { config: data.config ?? data });
+                if (!current()) throw new Error("节点或配置已变化，请重新导入预设");
+                this.activePreset = ""; this.presetSelect.value = "";
+                this.presetName.value = typeof data.name === "string" ? data.name : "导入的搭配";
+                state.load(result.metadata.config);
+            } finally { input.value = ""; }
         }));
         presetTools.append(button("导入", () => this.importInput.click()), this.importInput);
         library.append(presetTools); this.root.append(library);
@@ -145,32 +161,53 @@ export class StudioPanel {
         this.repairChoices = el("div", "aps-repair-choices"); this.repairChoices.setAttribute("aria-label", "手动修复选项");
         prompts.append(el("h3", "", "Report"), this.report, this.repairChoices); this.root.append(prompts);
         this.render();
+        if (this.node && !this.state) void this.bind(this.node);
         void this.guard(() => this.bootstrap());
+    }
+    unmount() {
+        this.epoch++;
+        this.libraryRequest++;
+        this.state?.dispose();
+        this.state = null;
+        this.root?.remove();
+        this.root = null;
+        this.cardSignature = "";
     }
     probabilityInput(change) { const node = el("input"); node.type = "number"; node.min = "0"; node.max = "1"; node.step = "0.05"; node.addEventListener("change", change); return node; }
     field() { return this.category === "appearance" ? this.appearanceField : this.category; }
     remember() { if (this.node) { this.node.properties ??= {}; this.node.properties.aps_ui = { category: this.category, query: this.query }; this.node.graph?.change?.(); } }
     async bootstrap() {
+        const root = this.root;
         const categories = CATEGORIES.map(([id]) => id).filter(id => id !== "appearance");
-        await Promise.all(categories.map(async category => { const data = await this.request(`/catalog?category=${category}`); this.entries[category] = data.entries; }));
+        const results = await Promise.all(categories.map(category => this.request(`/catalog?category=${category}`)));
+        if (this.root !== root) return;
+        categories.forEach((category, index) => { this.entries[category] = results[index].entries; });
         await this.refreshLibrary(); this.render();
     }
     async refreshLibrary() {
-        [this.presets, this.favorites] = await Promise.all([this.request("/presets"), this.request("/favorites")]);
+        const request = ++this.libraryRequest, root = this.root;
+        const [presets, favorites] = await Promise.all([this.request("/presets"), this.request("/favorites")]);
+        if (request !== this.libraryRequest || !root || this.root !== root) return;
+        this.presets = presets;
+        if (favorites.revision >= this.favorites.revision) this.favorites = favorites;
         this.presetSelect.replaceChildren(new Option("新预设", ""), ...this.presets.map(item => new Option(item.name, item.id)));
         this.presetSelect.value = this.activePreset;
         this.cardSignature = ""; this.render();
     }
     async savePreset() {
         this.state.ready();
+        const epoch = this.epoch, selected = this.activePreset, name = this.presetName.value;
         const existing = this.presets.find(item => item.id === this.activePreset);
         const saved = await this.request("/presets/save", { id: existing?.id || `preset_${Date.now().toString(36)}`, name: this.presetName.value, config: copy(this.state.config), expected_revision: existing?.revision || 0 });
-        this.activePreset = saved.id; await this.refreshLibrary(); this.notice.textContent = "预设已保存";
+        if (epoch === this.epoch && selected === this.activePreset && name === this.presetName.value) this.activePreset = saved.id;
+        await this.refreshLibrary(); if (epoch === this.epoch && this.root) this.notice.textContent = "预设已保存";
     }
     async deletePreset() {
+        const epoch = this.epoch;
         const item = this.presets.find(p => p.id === this.activePreset); if (!item) throw new Error("先选择预设");
         await this.request("/presets/delete", { id: item.id, expected_revision: item.revision });
-        this.activePreset = ""; this.presetName.value = ""; await this.refreshLibrary(); this.notice.textContent = "预设已删除，服务端保留备份";
+        if (epoch === this.epoch && this.activePreset === item.id) { this.activePreset = ""; this.presetName.value = ""; }
+        await this.refreshLibrary(); if (epoch === this.epoch && this.root) this.notice.textContent = "预设已删除，服务端保留备份";
     }
     render() {
         if (!this.root) return;

@@ -26,6 +26,19 @@ async function waitUntil(condition, message = "state did not settle") {
 async function ready(panel) { await waitUntil(() => panel.state && !panel.state.busy && panel.state.result); assert.equal(panel.state.error, ""); }
 function change(input, value, event = "change") { input.value = value; input.dispatchEvent(new dom.window.Event(event, { bubbles: true })); }
 
+function fakeGeneration(input) {
+    const config = { ...clone(new StudioState(node(), () => {}).config), ...clone(input) };
+    const positive = config.manual_overrides?.positive ?? config.user_positive ?? `seed ${config.seed}`;
+    return { positive, negative: "", generated_positive: positive, generated_negative: "", report: [],
+        metadata: { config, character_count: { positive: positive.length, negative: 0 } } };
+}
+function fakeLibrary(path, body) {
+    if (path.startsWith("/catalog")) return { entries: [] };
+    if (path === "/presets") return [];
+    if (path === "/favorites") return { revision: 0, items: [] };
+    return fakeGeneration(body.config);
+}
+
 test("stale responses and disposed state cannot overwrite node", async () => {
     const pending = [];
     const target = node();
@@ -51,6 +64,119 @@ test("failed requests retain previous preview and expose stale status", async ()
     assert.match(state.status, /旧预览/);
     assert.throws(() => state.ready(), /请等待/);
     state.dispose();
+});
+
+test("external node edits during preview are not overwritten and refresh adopts them", async () => {
+    let finish;
+    const target = node();
+    const state = new StudioState(target, () => new Promise(resolve => { finish = resolve; }));
+    const pending = state.generate();
+    target.widgets.find(item => item.name === "seed").value = 7;
+    target.widgets.find(item => item.name === "config_json").value = '{"user_positive":"external edit"}';
+    finish(fakeGeneration({ seed: 42 })); await pending;
+    assert.equal(target.widgets.find(item => item.name === "seed").value, 7);
+    assert.equal(target.widgets.find(item => item.name === "config_json").value, '{"user_positive":"external edit"}');
+    assert.ok(state.error);
+    state.request = async (path, body) => fakeGeneration(body.config);
+    await state.generate();
+    assert.equal(state.config.seed, 7);
+    assert.equal(state.result.positive, "external edit");
+    state.dispose();
+});
+
+test("malformed rendering containers fail clearly before mounting controls", () => {
+    for (const bad of [{ locked_fields: {} }, { selections: [] }, { resolved_values: { pose: { ids: [], tags: "wrong" } } }]) {
+        const target = node(); target.widgets[0].value = JSON.stringify(bad);
+        assert.throws(() => new StudioState(target, () => {}), /配置|字段|对象|数组/);
+    }
+});
+
+test("late preset import cannot overwrite a different node", async () => {
+    let finish, importing = false;
+    const panel = new StudioPanel(async (path, body) => {
+        if (path === "/generate" && body.config.user_positive === "imported") {
+            importing = true; return new Promise(resolve => { finish = resolve; });
+        }
+        return fakeLibrary(path, body);
+    });
+    const host = document.createElement("main"); document.body.append(host); panel.mount(host);
+    const first = node(40); await panel.bind(first); await ready(panel);
+    Object.defineProperty(panel.importInput, "files", { value: [{ size: 50, text: async () => '{"seed":99,"user_positive":"imported"}' }] });
+    panel.importInput.dispatchEvent(new dom.window.Event("change"));
+    await waitUntil(() => importing);
+    const second = node(41); await panel.bind(second); await ready(panel);
+    const before = clone(second.widgets);
+    finish(fakeGeneration({ seed: 99, user_positive: "imported" })); await sleep(30);
+    assert.deepEqual(second.widgets, before);
+    panel.state?.dispose(); panel.root.remove(); host.remove();
+});
+
+test("late import cannot discard edits made in the same panel", async () => {
+    let finish, importing = false;
+    const panel = new StudioPanel(async (path, body) => {
+        if (path === "/generate" && body.config.user_positive === "imported") {
+            importing = true; return new Promise(resolve => { finish = resolve; });
+        }
+        return fakeLibrary(path, body);
+    });
+    const host = document.createElement("main"); document.body.append(host); panel.mount(host);
+    const target = node(42); await panel.bind(target); await ready(panel);
+    Object.defineProperty(panel.importInput, "files", { value: [{ size: 50, text: async () => '{"seed":99,"user_positive":"imported"}' }] });
+    panel.importInput.dispatchEvent(new dom.window.Event("change")); await waitUntil(() => importing);
+    panel.state.edit(config => { config.manual_overrides.positive = "newer draft"; }, 0); await ready(panel);
+    finish(fakeGeneration({ seed: 99, user_positive: "imported" })); await sleep(30);
+    assert.equal(JSON.parse(target.widgets[0].value).manual_overrides.positive, "newer draft");
+    panel.state?.dispose(); panel.root.remove(); host.remove();
+});
+
+test("sidebar remount preserves focus and reopening cancels old previews", async () => {
+    let finish;
+    const panel = new StudioPanel(async (path, body) => {
+        if (path === "/generate" && body.config.user_positive === "closing draft") return new Promise(resolve => { finish = resolve; });
+        return fakeLibrary(path, body);
+    });
+    const host = document.createElement("main"); document.body.append(host); panel.mount(host);
+    const target = node(50); await panel.bind(target); await ready(panel);
+    panel.outputs.positive.focus();
+    panel.outputs.positive.setSelectionRange(1, 3);
+    const area = panel.outputs.positive, root = panel.root;
+    panel.mount(host);
+    assert.equal(panel.root, root); assert.equal(document.activeElement, area);
+    assert.equal(area.selectionStart, 1); assert.equal(area.selectionEnd, 3);
+    panel.state.edit(config => { config.user_positive = "closing draft"; }, 0);
+    await waitUntil(() => finish);
+    const oldState = panel.state;
+    panel.unmount();
+    assert.equal(panel.root, null); assert.equal(host.children.length, 0);
+    // A saved node can be edited while the sidebar is closed.
+    target.widgets[0].value = '{"user_positive":"reopened draft"}';
+    panel.mount(host); await ready(panel);
+    assert.notEqual(panel.state, oldState);
+    finish(fakeGeneration({ user_positive: "closing draft" })); await sleep(30);
+    assert.equal(panel.state.result.positive, "reopened draft");
+    assert.equal(JSON.parse(target.widgets[0].value).user_positive, "reopened draft");
+    panel.unmount(); host.remove();
+});
+
+test("late preset save refreshes library without selecting it on another node", async () => {
+    let finish, saved = [];
+    const panel = new StudioPanel(async (path, body) => {
+        if (path === "/presets/save") return new Promise(resolve => { finish = () => {
+            const item = { ...body, revision: 1 }; saved = [item]; resolve(item);
+        }; });
+        if (path === "/presets") return saved;
+        return fakeLibrary(path, body);
+    });
+    const host = document.createElement("main"); document.body.append(host); panel.mount(host);
+    await panel.bind(node(51)); await ready(panel);
+    panel.presetName.value = "first node";
+    const pending = panel.savePreset(); await waitUntil(() => finish);
+    await panel.bind(node(52)); await ready(panel);
+    panel.presetName.value = "second node";
+    finish(); await pending;
+    assert.equal(panel.presets.length, 1);
+    assert.equal(panel.activePreset, ""); assert.equal(panel.presetName.value, "second node");
+    panel.unmount(); host.remove();
 });
 
 test("real API DOM interactions, persistence, local reroll and node parity", { skip: !process.env.APS_TEST_BASE }, async () => {

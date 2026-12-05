@@ -1,6 +1,6 @@
 """Anime Prompt Studio: standalone core and ComfyUI STRING nodes."""
 
-__version__ = "0.4.0rc1"
+__version__ = "0.4.0rc2"
 
 from .core.engine import GenerationResult, generate_prompt
 from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS

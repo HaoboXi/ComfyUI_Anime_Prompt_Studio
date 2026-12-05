@@ -285,9 +285,15 @@ def main():
             evidence = run_checks(base)
             if args.stage3 or args.stage4:
                 evidence["stage3"] = run_stage3_checks(base)
-                subprocess.run(["node", "--test", str(ROOT / "tests" / "frontend.test.mjs")], cwd=ROOT,
-                               env={**os.environ, "APS_TEST_BASE": base}, check=True, timeout=90)
-                evidence["stage3"]["dom_test_groups_passed"] = 3
+                dom_tests = subprocess.run(["node", "--test", str(ROOT / "tests" / "frontend.test.mjs")], cwd=ROOT,
+                                          env={**os.environ, "APS_TEST_BASE": base}, capture_output=True,
+                                          text=True, encoding="utf-8", timeout=90)
+                (runtime / "frontend.tap").write_text(dom_tests.stdout + dom_tests.stderr, encoding="utf-8")
+                print(dom_tests.stdout, end="", flush=True)
+                dom_tests.check_returncode()
+                passed = [line for line in dom_tests.stdout.splitlines() if line.startswith("# pass ")]
+                check(len(passed) == 1, "DOM test runner did not report passed groups")
+                evidence["stage3"]["dom_test_groups_passed"] = int(passed[0].split()[-1])
             if args.stage4:
                 evidence["stage4"] = run_stage4_checks(base)
             evidence.update(plugin_version=aps.__version__, comfy_root=str(comfy),

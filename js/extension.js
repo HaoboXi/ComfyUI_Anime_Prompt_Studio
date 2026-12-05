@@ -20,7 +20,7 @@ app.registerExtension({
     name: "APS.AnimePromptStudio",
     setup() {
         const css = document.createElement("link"); css.rel = "stylesheet"; css.href = new URL("./styles.css", import.meta.url).href; document.head.append(css);
-        app.extensionManager.registerSidebarTab({ id: TAB_ID, icon: "pi pi-palette", title: "Anime Prompt Studio", tooltip: "Anime Prompt Studio", type: "custom", render: element => panel.mount(element) });
+        app.extensionManager.registerSidebarTab({ id: TAB_ID, icon: "pi pi-palette", title: "Anime Prompt Studio", tooltip: "Anime Prompt Studio", type: "custom", render: element => panel.mount(element), destroy: () => panel.unmount() });
     },
     nodeCreated(node) {
         if (node.comfyClass !== "APSPromptComposer") return;

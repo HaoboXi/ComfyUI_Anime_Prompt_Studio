@@ -6,6 +6,33 @@ export const CATEGORIES = [
 export const APPEARANCE = ["appearance.hair_color", "appearance.eye_color", "appearance.hair_style"];
 export const FIELDS = [...CATEGORIES.map(([id]) => id).filter(id => id !== "appearance"), ...APPEARANCE];
 const clone = value => JSON.parse(JSON.stringify(value));
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// Check only containers consumed by the renderer; semantic validation belongs to the API.
+function prepareConfig(config) {
+    if (!isObject(config)) throw new Error("config_json 配置必须是对象");
+    for (const key of ["selections", "category_weights", "field_weights", "candidate_weights", "locked_values", "resolved_values", "reroll_counters", "manual_overrides", "binding"]) {
+        config[key] ??= key === "binding" ? { appearance: "follow_character", outfit: "prefer_default" } : {};
+        if (!isObject(config[key])) throw new Error(`配置字段 ${key} 必须是对象`);
+    }
+    config.locked_fields ??= [];
+    if (!Array.isArray(config.locked_fields)) throw new Error("配置字段 locked_fields 必须是数组");
+    for (const [field, selection] of Object.entries(config.selections)) {
+        if (!isObject(selection)) throw new Error(`配置字段 selections.${field} 必须是对象`);
+        for (const key of ["ids", "tags"]) {
+            if (selection[key] !== undefined && !Array.isArray(selection[key])) throw new Error(`配置字段 selections.${field}.${key} 必须是数组`);
+        }
+        if (selection.mode === "custom" && !Array.isArray(selection.tags)) throw new Error(`配置字段 selections.${field}.tags 必须是数组`);
+    }
+    for (const key of ["resolved_values", "locked_values"]) {
+        for (const [field, value] of Object.entries(config[key])) {
+            if (!isObject(value) || !Array.isArray(value.ids) || !Array.isArray(value.tags) || value.tags.some(tag => !isObject(tag))) {
+                throw new Error(`配置字段 ${key}.${field} 必须包含 ids 和 tags 对象数组`);
+            }
+        }
+    }
+    return config;
+}
 
 export class StudioState {
     constructor(node, request, changed = () => {}) {
@@ -18,27 +45,34 @@ export class StudioState {
         this.status = "等待预览";
         this.busy = false;
         this.error = "";
-        this.config = JSON.parse(this.widget("config_json").value || "{}");
-        if (!this.config || Array.isArray(this.config) || typeof this.config !== "object") throw new Error("config_json 必须是对象");
-        this.config.seed = this.widget("seed").value;
-        this.config.model_profile = this.widget("model_profile").value;
-        for (const key of ["selections", "category_weights", "field_weights", "candidate_weights", "locked_values", "resolved_values", "reroll_counters", "manual_overrides"]) this.config[key] ??= {};
-        this.config.locked_fields ??= [];
-        this.config.binding ??= { appearance: "follow_character", outfit: "prefer_default" };
+        this.config = this.readNode();
     }
     widget(name) {
         const widget = this.node.widgets?.find(item => item.name === name);
         if (!widget) throw new Error(`节点缺少 ${name} 控件`);
         return widget;
     }
+    widgetSnapshot() {
+        return JSON.stringify(["config_json", "seed", "model_profile"].map(name => this.widget(name).value));
+    }
+    matchesNodeWidgets() { return this.observedWidgets === this.widgetSnapshot(); }
+    readNode() {
+        const config = prepareConfig(JSON.parse(this.widget("config_json").value || "{}"));
+        config.seed = this.widget("seed").value;
+        config.model_profile = this.widget("model_profile").value;
+        this.observedWidgets = this.widgetSnapshot();
+        return config;
+    }
     commit() {
         this.widget("config_json").value = JSON.stringify(this.config);
         this.widget("seed").value = this.config.seed;
         this.widget("model_profile").value = this.config.model_profile;
+        this.observedWidgets = this.widgetSnapshot();
         this.node.graph?.change?.();
         this.node.setDirtyCanvas?.(true, true);
     }
     edit(change, debounce = 180) {
+        if (!this.matchesNodeWidgets()) this.config = this.readNode();
         change(this.config);
         this.version++;
         this.commit();
@@ -58,8 +92,11 @@ export class StudioState {
         this.status = "正在生成预览…";
         this.changed();
         try {
+            if (!this.matchesNodeWidgets()) this.config = this.readNode();
+            const widgets = this.widgetSnapshot();
             const data = await this.request("/generate", { config: clone(this.config), ...(operation ? { operation } : {}) });
             if (version !== this.version) return null;
+            if (widgets !== this.widgetSnapshot()) throw new Error("节点配置已在外部修改，已保留修改；请刷新预览");
             this.config = data.metadata.config;
             this.result = data;
             this.commit();
@@ -76,7 +113,7 @@ export class StudioState {
         }
     }
     ready() {
-        if (this.busy || this.error || !this.result) throw new Error("请等待当前预览成功更新");
+        if (this.busy || this.error || !this.result || !this.matchesNodeWidgets()) throw new Error("请等待当前预览成功更新；节点修改后请刷新预览");
     }
     lock(field) {
         this.ready();

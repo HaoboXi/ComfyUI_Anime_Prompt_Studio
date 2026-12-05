@@ -1,6 +1,6 @@
 # 安装与升级
 
-本包是 **0.4.0rc1 候选版本**，不是 V1.0 全部验收通过的声明。实际模型链路已验证；真实浏览器 UI 验收和原融合工作流对比仍未完成。项目所有者尚未指定开源许可证，本轮只交付本地测试安装包，不执行公开发布或上传。
+本包是 **0.4.0rc2 候选版本**，不是 V1.0 全部验收通过的声明。实际模型链路已验证；真实浏览器 UI 验收和原融合工作流对比仍未完成。项目所有者尚未指定开源许可证，本轮只交付本地测试安装包，不执行公开发布或上传。
 
 ## 环境
 
@@ -11,7 +11,7 @@
 
 ## 安装
 
-1. 如有 SHA-256 校验文件，可运行 `Get-FileHash .\ComfyUI_Anime_Prompt_Studio-0.4.0rc1.zip -Algorithm SHA256` 与 `.sha256` 比对。
+1. 如有 SHA-256 校验文件，可运行 `Get-FileHash .\ComfyUI_Anime_Prompt_Studio-0.4.0rc2.zip -Algorithm SHA256` 与 `.sha256` 比对。
 2. 解压 ZIP，将里面唯一的 `ComfyUI_Anime_Prompt_Studio` 文件夹放到 `ComfyUI/custom_nodes/`。
 3. 确认实际路径是 `ComfyUI/custom_nodes/ComfyUI_Anime_Prompt_Studio/__init__.py`，避免多套一层同名目录。
 4. 正常重启 ComfyUI，再重新载入浏览器页面。搜索 Anime Prompt Studio，应该能找到 Composer、Validator、Merge。
