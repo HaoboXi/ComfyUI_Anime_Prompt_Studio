@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "quality",
+    "negative",
+    "positive_order"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "const": "illustrious_xl"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "weight": {
+      "type": "number",
+      "minimum": 0
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "quality": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "negative": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "positive_order": {
+      "type": "array",
+      "minItems": 14,
+      "maxItems": 14,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "quality",
+          "count",
+          "identity",
+          "appearance",
+          "outfit",
+          "body",
+          "hands",
+          "expression",
+          "gaze",
+          "composition",
+          "scene",
+          "lighting",
+          "style",
+          "user"
+        ]
+      }
+    },
+    "multi_select": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "character",
+          "outfit",
+          "pose",
+          "expression",
+          "gaze",
+          "scene",
+          "composition",
+          "lighting",
+          "style"
+        ]
+      }
+    }
+  }
+}

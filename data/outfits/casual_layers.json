@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "casual_layers",
+  "name": "Casual Layers",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [],
+  "category": "casual",
+  "components": {
+    "top": [
+      "cardigan"
+    ],
+    "bottom": [
+      "long skirt"
+    ],
+    "legwear": [],
+    "shoes": [],
+    "accessories": [
+      "scarf"
+    ]
+  }
+}

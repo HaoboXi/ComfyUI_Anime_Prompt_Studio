@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "original_silver_gardener",
+  "name": "Silver Gardener",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "1boy",
+    "solo"
+  ],
+  "work": "APS Originals",
+  "appearance": {
+    "hair_color": [
+      "silver hair"
+    ],
+    "eye_color": [
+      "green eyes"
+    ],
+    "hair_style": [
+      "short hair"
+    ]
+  },
+  "default_outfit": "garden_overalls",
+  "default_expression": "gentle_smile",
+  "preview": null
+}

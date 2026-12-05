@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "window_light",
+  "name": "Window Light",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "window light"
+  ]
+}

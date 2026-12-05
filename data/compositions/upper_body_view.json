@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "upper_body_view",
+  "name": "Upper Body",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "upper body"
+  ]
+}

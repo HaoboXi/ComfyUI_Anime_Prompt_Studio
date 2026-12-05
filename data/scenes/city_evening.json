@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "city_evening",
+  "name": "City Evening",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "outdoors",
+    "city",
+    "evening"
+  ]
+}

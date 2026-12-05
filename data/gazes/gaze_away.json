@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "gaze_away",
+  "name": "Looking Away",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "looking away"
+  ]
+}

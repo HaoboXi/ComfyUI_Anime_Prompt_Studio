@@ -1,0 +1,69 @@
+# Anime Prompt Studio（APS）
+
+面向 ComfyUI 的可视化动漫提示词工作室，V1 首先适配 Illustrious XL。
+
+项目开发目录：`D:\面试Project\项目\ComfyUI_Anime_Prompt_Studio`。
+
+当前版本：`0.3.0`。Stage 3 的原生扩展面板及 API 已实现，通过真实 ComfyUI API、免模型队列与 DOM 交互测试；实际浏览器中的侧栏挂载、视觉布局与操作体验尚待验收。完整语义规则将在 Stage 4 实现。
+
+## 可视化工作室
+
+在 Composer 节点上点击 **Open Anime Prompt Studio** 打开工作室。界面包含角色/外貌/服装/姿势/表情/眼神/场景/构图/光照/风格，支持卡片搜索、收藏、三层权重、独立锁定和重抽，以及预设保存、载入、导入、导出。
+
+最终正负向提示词可直接编辑；手动覆盖会明确标记，重新生成不会丢失，可点击“恢复自动结果”切回自动内容。配置写入当前节点，预览调用与节点相同的 Python 核心。预设和收藏使用 ComfyUI 用户数据目录，升级插件不会覆盖它们。
+
+当前面板/API 词库为内置原创数据，手动描述可直接使用；用户 JSON 词库扩展仍通过独立 CLI 的 `--user-data` 使用，尚未加入面板词库编辑器。
+
+## ComfyUI 节点
+
+将插件文件夹放入 `ComfyUI/custom_nodes/ComfyUI_Anime_Prompt_Studio`，排除 `.runtime`、缓存和本地用户数据后重启 ComfyUI。节点位于 Anime Prompt Studio 分类，无额外依赖，无需先打开面板。
+
+| 节点 | 功能 |
+| --- | --- |
+| Prompt Composer | 输出 positive、negative、report、metadata，均为 STRING |
+| Prompt Validator | 检查语法和完全重复标签，可选保守去重 |
+| Prompt Merge | 追加、稳定去重、补充内容优先排序 |
+
+[最小 CLIP 连接示例](examples/APS_Illustrious_Minimal.json) 是画布工作流。将已有 CLIP 输出连接到两个 CLIPTextEncode 的 clip 输入，再把 CONDITIONING 接入原采样流程；示例不指定或修改模型、LoRA、采样参数。未连接 CLIP 模型时不能执行编码。
+
+[免模型队列示例](examples/APS_Model_Free_API.json) 是 `/prompt` 的 API 图格式，可执行三个 APS 节点并通过原生 PreviewAny 查看结果，不是画布工作流格式。开发测试仅在临时实例中加载 APS，现有 8188 实例未安装或重启。
+
+## 立即试用
+
+在本项目目录运行（Python 3.12+，无第三方依赖）：
+
+```powershell
+python tools/generate.py --config examples/core_config.json
+python tools/generate.py --seed 42
+python -m unittest discover -q
+```
+
+CLI 输出 JSON，包含 positive、negative、实际 seed、结构化字段快照、报告及可重放 config。`--seed -1` 分配新种子，重放时使用输出的 `metadata.config`，不要再次传入 -1。
+
+内置 31 条原创通用数据：角色 3、服装 4、姿势 4、表情 4、眼神 3、场景 4、构图 3、光照 3、风格 3。数据位于独立 JSON 文件中，没有打包其他插件的角色库或图片。
+
+```python
+# 从本项目父目录运行；不依赖 ComfyUI。
+from ComfyUI_Anime_Prompt_Studio import generate_prompt
+
+first = generate_prompt({"seed": 42})
+second = generate_prompt(
+    first.metadata["config"],
+    operation={"type": "reroll", "field": "expression"},
+)
+assert first.metadata["resolved_values"]["pose"] == second.metadata["resolved_values"]["pose"]
+```
+
+## 文档
+
+- [环境检查与缺失项](docs/ENVIRONMENT_REPORT.md)
+- [架构、目录与风险](docs/ARCHITECTURE.md)
+- [数据与随机状态契约](docs/DATA_SCHEMA.md)
+- [API 与节点接口](docs/INTERFACES.md)
+- [分阶段开发与验收计划](docs/DEVELOPMENT.md)
+- [Stage 1 测试与完成情况](docs/STAGE1_REPORT.md)
+- [Stage 2 节点与真实队列验收](docs/STAGE2_REPORT.md)
+- [Stage 3 面板、API 与测试边界](docs/STAGE3_REPORT.md)
+- [核心引擎使用说明](docs/USER_GUIDE.md)
+
+后续源代码、测试和示例都在本项目目录开发。真实环境部署与测试使用独立 APS 插件及工作流副本，保留已有插件、模型及原工作流。

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "sitting_bench",
+  "name": "Sitting on a Bench",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [],
+  "body": [
+    "sitting"
+  ],
+  "head": [],
+  "left_arm": [],
+  "right_arm": [],
+  "left_hand": [],
+  "right_hand": [
+    "hands on lap"
+  ],
+  "legs": [],
+  "camera": []
+}

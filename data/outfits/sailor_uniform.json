@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "sailor_uniform",
+  "name": "Sailor Uniform",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [],
+  "category": "school_uniform",
+  "components": {
+    "top": [
+      "sailor shirt"
+    ],
+    "bottom": [
+      "pleated skirt"
+    ],
+    "legwear": [],
+    "shoes": [],
+    "accessories": [
+      "neck ribbon"
+    ]
+  }
+}

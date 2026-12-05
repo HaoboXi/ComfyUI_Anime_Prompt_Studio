@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "illustrious_xl",
+  "name": "Illustrious XL",
+  "quality": [
+    "masterpiece",
+    "best quality"
+  ],
+  "negative": [
+    "worst quality",
+    "low quality"
+  ],
+  "positive_order": [
+    "quality",
+    "count",
+    "identity",
+    "appearance",
+    "outfit",
+    "body",
+    "hands",
+    "expression",
+    "gaze",
+    "composition",
+    "scene",
+    "lighting",
+    "style",
+    "user"
+  ],
+  "multi_select": [
+    "style",
+    "lighting"
+  ]
+}

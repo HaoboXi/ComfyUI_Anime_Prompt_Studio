@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "original_blue_traveler",
+  "name": "Blue Traveler",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "1girl",
+    "solo"
+  ],
+  "work": "APS Originals",
+  "appearance": {
+    "hair_color": [
+      "blue hair"
+    ],
+    "eye_color": [
+      "blue eyes"
+    ],
+    "hair_style": [
+      "long hair"
+    ]
+  },
+  "default_outfit": "travel_cape",
+  "default_expression": "gentle_smile",
+  "preview": null
+}

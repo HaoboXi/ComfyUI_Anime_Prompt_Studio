@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "gaze_up",
+  "name": "Looking Up",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "looking up"
+  ]
+}

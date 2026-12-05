@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "original_amber_artist",
+  "name": "Amber Artist",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "1girl",
+    "solo"
+  ],
+  "work": "APS Originals",
+  "appearance": {
+    "hair_color": [
+      "brown hair"
+    ],
+    "eye_color": [
+      "amber eyes"
+    ],
+    "hair_style": [
+      "short hair"
+    ]
+  },
+  "default_outfit": "casual_layers",
+  "default_expression": "thoughtful",
+  "preview": null
+}

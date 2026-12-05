@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "quiet_library",
+  "name": "Quiet Library",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "indoors",
+    "library",
+    "bookshelf"
+  ]
+}

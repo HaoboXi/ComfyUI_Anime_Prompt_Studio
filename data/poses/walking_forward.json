@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "walking_forward",
+  "name": "Walking Forward",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [],
+  "body": [
+    "walking"
+  ],
+  "head": [],
+  "left_arm": [],
+  "right_arm": [],
+  "left_hand": [],
+  "right_hand": [],
+  "legs": [],
+  "camera": []
+}

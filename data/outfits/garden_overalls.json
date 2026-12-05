@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "garden_overalls",
+  "name": "Garden Overalls",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [],
+  "category": "workwear",
+  "components": {
+    "top": [
+      "shirt"
+    ],
+    "bottom": [
+      "overalls"
+    ],
+    "legwear": [],
+    "shoes": [],
+    "accessories": [
+      "gardening gloves"
+    ]
+  }
+}

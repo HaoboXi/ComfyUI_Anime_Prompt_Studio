@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "travel_cape",
+  "name": "Travel Cape",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [],
+  "category": "fantasy",
+  "components": {
+    "top": [
+      "cape"
+    ],
+    "bottom": [
+      "trousers"
+    ],
+    "legwear": [],
+    "shoes": [
+      "boots"
+    ],
+    "accessories": [
+      "belt"
+    ]
+  }
+}

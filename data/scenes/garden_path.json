@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "garden_path",
+  "name": "Garden Path",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "outdoors",
+    "garden",
+    "stone path"
+  ]
+}

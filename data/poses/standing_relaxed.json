@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "standing_relaxed",
+  "name": "Standing Relaxed",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [],
+  "body": [
+    "standing"
+  ],
+  "head": [],
+  "left_arm": [],
+  "right_arm": [],
+  "left_hand": [],
+  "right_hand": [],
+  "legs": [],
+  "camera": []
+}

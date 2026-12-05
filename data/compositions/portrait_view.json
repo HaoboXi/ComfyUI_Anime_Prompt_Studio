@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "portrait_view",
+  "name": "Portrait",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "portrait"
+  ]
+}

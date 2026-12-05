@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "full_body_view",
+  "name": "Full Body",
+  "enabled": true,
+  "weight": 1.0,
+  "tags": [
+    "full body"
+  ]
+}
