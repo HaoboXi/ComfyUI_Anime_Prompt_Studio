@@ -4,13 +4,19 @@
 
 项目开发目录：`D:\面试Project\项目\ComfyUI_Anime_Prompt_Studio`。
 
-当前版本：`0.3.0`。Stage 3 的原生扩展面板及 API 已实现，通过真实 ComfyUI API、免模型队列与 DOM 交互测试；实际浏览器中的侧栏挂载、视觉布局与操作体验尚待验收。完整语义规则将在 Stage 4 实现。
+当前版本：`0.4.0`。核心、节点、面板/API 与结构化规则已实现。Stage 5 已使用本机 Illustrious XL + 星铁风格 LoRA 完成独立基线的真实编码、采样和出图；受控后端下，APS 与相同提示词的原生流程逐像素一致。实际浏览器视觉验收、原融合工作流对比与正式发布准备仍待完成。
+
+[查看实测图片](workflows/validation_fb6b1dd852/images/aps_00001_.png) · [实测 APS 工作流](workflows/validation_fb6b1dd852/APS_Workflow.json) · [Stage 5 验收报告](docs/STAGE5_REPORT.md)
+
+固定提示词种子不保证所有运算后端都逐像素复现；本次保留了非受控后端的差异与受控复测结果。独立链路一致性通过不代表已证明画质改善。
 
 ## 可视化工作室
 
 在 Composer 节点上点击 **Open Anime Prompt Studio** 打开工作室。界面包含角色/外貌/服装/姿势/表情/眼神/场景/构图/光照/风格，支持卡片搜索、收藏、三层权重、独立锁定和重抽，以及预设保存、载入、导入、导出。
 
 最终正负向提示词可直接编辑；手动覆盖会明确标记，重新生成不会丢失，可点击“恢复自动结果”切回自动内容。配置写入当前节点，预览调用与节点相同的 Python 核心。预设和收藏使用 ComfyUI 用户数据目录，升级插件不会覆盖它们。
+
+冲突处理提供“仅警告”“自动修复”“手动选择”。规则按主体、时刻和结构化槽位判断；锁定内容保留，同级手动冲突不擅自取舍，未知词不删除。有歧义的闭眼/眼神组合只提示，服装互斥需明确声明。自由文本没有结构化作用域，语义匹配仅提示可能冲突。
 
 当前面板/API 词库为内置原创数据，手动描述可直接使用；用户 JSON 词库扩展仍通过独立 CLI 的 `--user-data` 使用，尚未加入面板词库编辑器。
 
@@ -21,7 +27,7 @@
 | 节点 | 功能 |
 | --- | --- |
 | Prompt Composer | 输出 positive、negative、report、metadata，均为 STRING |
-| Prompt Validator | 检查语法和完全重复标签，可选保守去重 |
+| Prompt Validator | 检查语法、完全重复标签与可能冲突；自由文本仅保守去重 |
 | Prompt Merge | 追加、稳定去重、补充内容优先排序 |
 
 [最小 CLIP 连接示例](examples/APS_Illustrious_Minimal.json) 是画布工作流。将已有 CLIP 输出连接到两个 CLIPTextEncode 的 clip 输入，再把 CONDITIONING 接入原采样流程；示例不指定或修改模型、LoRA、采样参数。未连接 CLIP 模型时不能执行编码。
@@ -64,6 +70,9 @@ assert first.metadata["resolved_values"]["pose"] == second.metadata["resolved_va
 - [Stage 1 测试与完成情况](docs/STAGE1_REPORT.md)
 - [Stage 2 节点与真实队列验收](docs/STAGE2_REPORT.md)
 - [Stage 3 面板、API 与测试边界](docs/STAGE3_REPORT.md)
+- [Stage 4 语义规则与误删防护](docs/STAGE4_REPORT.md)
+- [Stage 5 真实模型与独立基线](docs/STAGE5_REPORT.md)
+- [后续工作流目录](workflows/README.md)
 - [核心引擎使用说明](docs/USER_GUIDE.md)
 
 后续源代码、测试和示例都在本项目目录开发。真实环境部署与测试使用独立 APS 插件及工作流副本，保留已有插件、模型及原工作流。

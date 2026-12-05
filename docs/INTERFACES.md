@@ -1,6 +1,6 @@
 # 节点与 API 设计
 
-Stage 3：三个节点与以下十个 HTTP 路由已实现，在真实 ComfyUI 临时实例完成 API 和免模型执行验证。面板 DOM 交互已测试，实际浏览器侧栏挂载与视觉验收待 UI 通道恢复。
+Stage 4：三个节点、十个 HTTP 路由及有限结构化语义规则已实现，在真实 ComfyUI 临时实例完成 API 和免模型执行验证。面板 DOM 交互已测试，实际浏览器侧栏挂载与视觉验收待 UI 通道恢复。
 
 ## 节点
 
@@ -16,9 +16,9 @@ Merge 模式为 append、deduplicate、supplement_first：追加保留两段，�
 
 当前导出 NODE_CLASS_MAPPINGS、NODE_DISPLAY_NAME_MAPPINGS、WEB_DIRECTORY="./js"。离线导入不加载 aiohttp 或 server；仅当 ComfyUI 的 PromptServer 已存在时注册路由，重复安装会明确失败。
 
-Composer 在 Queue 预检时检查 JSON、256 KiB 大小上限与配置类型。固定 seed 的缓存指纹包含词库和 profile 摘要；seed=-1 返回 NaN 指纹，真实测试已验证不会复用上次随机结果。原生 ComfyUI 的输入变化仍参与缓存判断。
+Composer 在 Queue 预检时检查 JSON、256 KiB 大小上限与配置类型。固定 seed 的缓存指纹包含引擎版本及词库、profile、规则摘要；seed=-1 返回 NaN 指纹，不复用上次随机结果。原生 ComfyUI 的输入变化仍参与缓存判断。
 
-Validator 当前只检查完全重复标签、括号与转义语法，并在 report 中返回 VALIDATION_SCOPE 说明范围。auto_fix 仅对边界明确的重复项去重；语法不完整时保留原文。完整语义检查、人物数量冲突等留在 Stage 4，不能将本阶段的 report 当成语义无冲突证明。
+Validator 节点检查完全重复标签、括号/转义和可能冲突，VALIDATION_SCOPE 说明原始文本缺少作用域。auto_fix 仅对边界明确的重复项去重；原始文本的语义匹配不删除内容。结构化语义检查由 Composer 配置和 /validate 的 records 入口提供，规则覆盖有限，报告不是任意提示词无冲突证明。
 
 ## HTTP 契约
 
@@ -35,11 +35,11 @@ Validator 当前只检查完全重复标签、括号与转义语法，并在 rep
 | POST /presets/delete | id、expected_revision | deleted_id |
 | GET /favorites | 无 | revision、收藏引用数组 |
 | POST /favorites/toggle | category、id、expected_revision | 收藏列表和新 revision |
-| POST /validate | text、model_profile、auto_fix | text、report；仅基础检查，结构化语义规则留到 Stage 4 |
+| POST /validate | 二选一：text + auto_fix，或 records + mode/decisions/required_fields；可选 model_profile | 原始文本返回 text/report；结构化记录返回 records/report/rules_digest |
 
-成功为 `{ "ok": true, "data": ... }`；错误为 `{ "ok": false, "error": { "code": "INVALID_CONFIG", "message": "...", "field": "..." } }`。400 参数错误，404 引用缺失，409 revision/迁移冲突，413 超大小，415 非 JSON，422 语义不可执行，500 存储或内部异常（详细堆栈仅服务端日志）。
+成功为 `{ "ok": true, "data": ... }`；错误为 `{ "ok": false, "error": { "code": "INVALID_CONFIG", "message": "...", "field": "..." } }`。400 参数错误，404 引用缺失，409 revision 冲突，413 超大小，415 非 JSON，422 不支持的 schema 版本，500 内置规则或内部异常（详细堆栈仅服务端日志）。
 
-当前 422 用于不支持的 schema 版本；未实现的语义修复模式不会显示为可用。health 返回 catalog_mode=builtin，面板与节点共用内置 catalog；用户预设、收藏按请求用户隔离，接口不接受路径或用户 ID。旧版缺少用户路径 API 时使用 `~/.anime_prompt_studio` 并明确报告 single_user_fallback，不宣称多用户隔离。
+422 用于不支持的 schema 版本。结构化冲突本身返回 200 和报告，不当成请求失败；错误的修复选项返回 400。损坏的内置规则返回结构化 500。health 返回 catalog_mode=builtin 及 scoped_rules_raw_text_advisory；用户预设、收藏按请求用户隔离，接口不接受路径或用户 ID。旧版缺少用户路径 API 时使用 `~/.anime_prompt_studio` 并明确报告 single_user_fallback，不宣称多用户隔离。
 
 请求体上限 256 KiB，生成文本单段上限 32 KiB，计数与数组长度有限制。流式读取也要累计上限，不能仅相信 Content-Length。拒绝未知 schema_version、非有限数、错误类型及不合法 ID；布尔值不得当整数。保存接口不接受路径、URL 或代码。禁止任意文件读取、远程资源拉取、eval、exec。
 

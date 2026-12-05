@@ -58,7 +58,10 @@ export class StudioPanel {
         this.random = button("全部重抽", () => this.guard(() => this.state.reroll()), "aps-button aps-primary");
         this.allLock = button("全部锁定", () => this.guard(() => this.state.lockAll()));
         this.refresh = button("刷新预览", () => this.guard(() => this.state.generate()));
-        toolbar.append(labeled("模型", this.profile), labeled("种子 · -1 为新随机", this.seed), this.random, this.allLock, this.refresh);
+        this.validationMode = el("select"); this.validationMode.setAttribute("aria-label", "冲突处理方式");
+        for (const [value, label] of [["warn", "仅警告 · 保留内容"], ["auto_fix", "自动修复 · 保护锁定"], ["manual", "手动选择修复方案"]]) this.validationMode.append(new Option(label, value));
+        this.validationMode.addEventListener("change", () => this.state.edit(config => { config.validation_mode = this.validationMode.value; config.repair_decisions = {}; }));
+        toolbar.append(labeled("模型", this.profile), labeled("种子 · -1 为新随机", this.seed), labeled("冲突处理", this.validationMode), this.random, this.allLock, this.refresh);
         this.root.append(toolbar);
         this.status = el("p", "aps-status"); this.status.setAttribute("role", "status");
         this.notice = el("p", "aps-notice"); this.notice.setAttribute("role", "alert");
@@ -139,7 +142,8 @@ export class StudioPanel {
             prompts.append(block);
         }
         this.report = el("pre", "aps-report"); this.report.setAttribute("aria-label", "生成报告");
-        prompts.append(el("h3", "", "Report"), this.report); this.root.append(prompts);
+        this.repairChoices = el("div", "aps-repair-choices"); this.repairChoices.setAttribute("aria-label", "手动修复选项");
+        prompts.append(el("h3", "", "Report"), this.report, this.repairChoices); this.root.append(prompts);
         this.render();
         void this.guard(() => this.bootstrap());
     }
@@ -178,6 +182,7 @@ export class StudioPanel {
         const config = state.config;
         const locked = config.locked_fields.includes(field);
         setValue(this.seed, config.seed); setValue(this.profile, config.model_profile); setValue(this.search, this.query);
+        setValue(this.validationMode, config.validation_mode || "warn");
         this.status.textContent = state.status; this.status.dataset.busy = String(state.busy);
         this.notice.textContent = state.error;
         this.heading.textContent = CATEGORIES.find(([id]) => id === this.category)?.[1] || this.category;
@@ -204,7 +209,22 @@ export class StudioPanel {
             setValue(this[`extra_${direction}`], config[`user_${direction}`] || "");
             this.generated[direction].textContent = state.result?.[`generated_${direction}`] || "";
         }
-        this.report.textContent = state.result ? `${state.result.metadata.character_count.positive} 个正向字符 · ${state.result.metadata.character_count.negative} 个负向字符（非 Token）\n${state.result.report.map(item => `[${item.code}] ${item.message}`).join("\n") || "本次生成无警告；完整语义检查将在后续版本提供。"}` : "等待生成";
+        this.report.textContent = state.result ? `${state.result.metadata.character_count.positive} 个正向字符 · ${state.result.metadata.character_count.negative} 个负向字符（非 Token）\n${state.result.report.map(item => `[${item.code}] ${item.resolved ? "已修复 · " : ""}${item.message}${item.reason ? `\n${item.reason}` : ""}`).join("\n") || "已按当前结构化规则检查，无报告项；规则覆盖范围有限。"}` : "等待生成";
+        this.repairChoices.replaceChildren();
+        if (config.manual_overrides.positive != null && state.result?.report.some(item => !item.resolved && item.options?.length)) {
+            this.repairChoices.append(el("p", "aps-muted", "以下修复作用于自动生成版本；最终手动提示词保持不变。"));
+        }
+        for (const issue of state.result?.report || []) {
+            if (issue.resolved || !issue.options?.length) continue;
+            const choices = el("div", "aps-repair-item"); choices.append(el("p", "aps-muted", issue.message));
+            for (const option of issue.options) {
+                const choose = button(option.label, () => this.state.edit(config => {
+                    config.validation_mode = "manual"; config.repair_decisions ??= {}; config.repair_decisions[issue.id] = option.remove;
+                }, 0));
+                choose.disabled = state.busy || Boolean(state.error); choices.append(choose);
+            }
+            this.repairChoices.append(choices);
+        }
     }
     renderCards(field, locked) {
         const config = this.state.config;

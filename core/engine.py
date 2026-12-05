@@ -10,6 +10,10 @@ from .randomizer import enabled, weighted_choice
 from .resolver import empty, from_entries, from_tags, lock_snapshot
 from .schema import category_of, integer, normalize_config, require, validate_snapshot
 from .seed import actual_seed
+from .rules import RuleSet
+from .semantic import local_known_tags, tag_key, validate_records
+from .validator import validate_prompt_text
+from .tokens import split_prompt
 
 
 @dataclass
@@ -127,7 +131,7 @@ def generate_prompt(config, catalog=None, *, operation=None):
             values[field] = empty()
             continue
         if mode == "custom":
-            values[field] = from_tags(selection["tags"], field)
+            values[field] = from_tags(selection["tags"], field, constraints=selection.get("constraints"))
             continue
         if mode == "selected":
             values[field] = from_entries([catalog.get(field, entry_id) for entry_id in selection["ids"]], field, "manual")
@@ -139,7 +143,7 @@ def generate_prompt(config, catalog=None, *, operation=None):
         character = catalog.get("character", character_ids[0]) if character_ids else None
         if field.startswith("appearance."):
             if character and state["binding"]["appearance"] == "follow_character":
-                values[field] = from_tags(character["appearance"].get(field.split(".")[1], []), field, "binding")
+                values[field] = from_tags(character["appearance"].get(field.split(".")[1], []), field, "binding", character.get("constraints"))
             else:
                 values[field] = empty()
             continue
@@ -160,8 +164,21 @@ def generate_prompt(config, catalog=None, *, operation=None):
         for part in APPEARANCE:
             field = f"appearance.{part}"
             if field in state["locked_fields"]:
-                if [tag["text"] for tag in values[field]["tags"]] != character["appearance"].get(part, []):
+                if [tag_key(tag["text"]) for tag in values[field]["tags"]] != [tag_key(tag) for tag in character["appearance"].get(part, [])]:
                     report.append(issue("LOCKED_BINDING_MISMATCH", field, "Locked appearance differs from character; preserved."))
+    rules = RuleSet.load()
+    expected_appearance = {}
+    if ids and state["binding"]["appearance"] == "follow_character":
+        character = catalog.get("character", ids[0])
+        expected_appearance = {f"appearance.{part}": character["appearance"].get(part, []) for part in APPEARANCE}
+    checked = validate_records([tag for field in ordered for tag in values[field]["tags"]],
+                               mode=state["validation_mode"], decisions=state["repair_decisions"],
+                               required_fields=state["required_fields"], rules=rules,
+                               known_tags=local_known_tags(catalog, rules),
+                               mutable_fields=affected if operation else None, expected_appearance=expected_appearance)
+    for field in ordered:
+        values[field]["tags"] = [tag for tag in checked.records if tag["field_id"] == field]
+    report.extend(checked.report)
     sections = {section: [] for section in adapter.profile["positive_order"]}
     sections["quality"] = adapter.profile["quality"]
     for field in ordered:
@@ -170,17 +187,34 @@ def generate_prompt(config, catalog=None, *, operation=None):
     sections["user"] = [state["user_positive"]]
     generated_positive = adapter.serialize_positive(sections)
     generated_negative = adapter.serialize_negative(state["user_negative"])
+    for direction, sources in (("positive", [tag for section in adapter.profile["positive_order"] for tag in sections[section]]),
+                               ("negative", [*adapter.profile["negative"], state["user_negative"]])):
+        seen = set()
+        for source in sources:
+            for tag in split_prompt(source):
+                if tag in seen:
+                    report.append({"code": "SERIALIZED_DUPLICATE", "severity": "info", "fields": [f"generated_{direction}"],
+                                   "message": "Exact output duplicate deduplicated; structured provenance is preserved.",
+                                   "action": "deduplicate_output", "before": tag, "after": tag, "resolved": True, "scope": "generated"})
+                seen.add(tag)
     final = {}
     for direction, generated in (("positive", generated_positive), ("negative", generated_negative)):
         override = state["manual_overrides"][direction]
         final[direction] = generated if override is None else override
         if override is not None:
             report.append(issue("MANUAL_OVERRIDE", direction, "Final manual text is preserved; generated changes are available separately."))
+        free_text = override if override is not None else state[f"user_{direction}"]
+        if free_text:
+            raw = validate_prompt_text(free_text, state["model_profile"], False, catalog=catalog, rules=rules)
+            for item in raw.report:
+                item["origin"] = f"manual_overrides.{direction}" if override is not None else f"user_{direction}"
+            report.extend(raw.report)
     for field, snapshot in values.items():
         validate_snapshot(snapshot, field)
     state["resolved_values"] = deepcopy(values)
     metadata = {"engine_version": ENGINE_VERSION, "profile_id": state["model_profile"],
                 "profile_digest": catalog.profile_digest, "catalog_digest": catalog.digest,
+                "rules_digest": rules.digest,
                 "actual_seed": seed, "resolved_values": values, "selections": deepcopy(state["selections"]),
                 "reroll_counters": deepcopy(state["reroll_counters"]),
                 "affected_fields": sorted(affected), "config": state,

@@ -126,5 +126,21 @@ test("real API DOM interactions, persistence, local reroll and node parity", { s
     restored.widgets.find(item => item.name === "seed").value = 7;
     await reopened.bind(restored); await ready(reopened);
     assert.equal(reopened.state.config.seed, 7);
+    // Rule modes and explicit repair buttons use the same engine and preserve
+    // the final manual overlay while changing the generated version.
+    reopened.state.lock("pose"); await ready(reopened);
+    reopened.category = "pose"; reopened.render();
+    reopened.customText.value = "sitting, running";
+    reopened.customApply.click(); await ready(reopened);
+    assert.ok(reopened.state.result.report.some(item => item.code === "POSE_CONFLICT"));
+    change(reopened.validationMode, "auto_fix"); await ready(reopened);
+    assert.equal(reopened.state.config.resolved_values.pose.tags.length, 2); // equal manual priority -> preserved
+    const repair = reopened.repairChoices.querySelector("button");
+    assert.ok(repair);
+    repair.click(); await ready(reopened);
+    assert.equal(reopened.state.config.validation_mode, "manual");
+    assert.deepEqual(reopened.state.config.resolved_values.pose.tags.map(tag => tag.text), ["running"]);
+    assert.equal(reopened.outputs.positive.value, "My edited final prompt");
+    assert.ok(reopened.state.result.report.some(item => item.code === "POSE_CONFLICT" && item.resolved));
     reopened.state.dispose();
 });

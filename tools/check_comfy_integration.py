@@ -26,6 +26,7 @@ spec.loader.exec_module(aps)
 
 from aps.core.storage import atomic_write_json, read_json
 from aps.nodes import APSPromptComposer, APSPromptMerge
+from aps.core.resolver import record
 
 
 def request(base, route, body=None):
@@ -197,10 +198,52 @@ def run_stage3_checks(base):
             "extension_discovered": True, "visual_browser_test": False}
 
 
+def run_stage4_checks(base):
+    def api(route, body, expected=200):
+        status, result = request(base, "/aps/v1" + route, body)
+        check(status == expected, f"Stage 4 {route}: {status} {result}")
+        return result.get("data", result.get("error"))
+
+    config = {"seed": 42, "selections": {"pose": {"mode": "custom", "tags": ["sitting", "running"]}}}
+    warned = api("/generate", {"config": config})
+    issue = next(item for item in warned["report"] if item["code"] == "POSE_CONFLICT")
+    check(not issue["resolved"] and len(issue["options"]) == 2, "Warn mode changed manual content")
+    auto = api("/generate", {"config": {**config, "validation_mode": "auto_fix"}})
+    check("sitting, running" in auto["positive"], "Auto mode guessed between equal manual choices")
+    chosen = api("/generate", {"config": {**config, "validation_mode": "manual", "repair_decisions": {issue["id"]: issue["options"][1]["remove"]}}})
+    check("running" not in chosen["positive"] and "sitting" in chosen["positive"], "Explicit manual repair did not apply")
+    node = APSPromptComposer().compose("illustrious_xl", chosen["actual_seed"], json.dumps(chosen["metadata"]["config"]))
+    check(node[:2] == (chosen["positive"], chosen["negative"]), "Repaired API/node output differs")
+    config["selections"]["pose"]["constraints"] = {"sitting": {"priority": 20}, "running": {"priority": 10}}
+    fixed = api("/generate", {"config": {**config, "validation_mode": "auto_fix"}})
+    check("running" not in fixed["positive"], "Declared priority repair did not apply")
+    records = [record("sitting", "pose", "body", "random", "body"), record("running", "pose", "body", "manual", "body")]
+    records[0]["locked"] = True
+    protected = api("/validate", {"records": records, "mode": "auto_fix"})
+    check([item["text"] for item in protected["records"]] == ["sitting"], "Locked value was not prioritized")
+    records[1]["locked"] = True
+    both = api("/validate", {"records": records, "mode": "auto_fix"})
+    check(len(both["records"]) == 2 and not next(item for item in both["report"] if item["code"] == "POSE_CONFLICT")["resolved"], "Two locked values were changed")
+    records[1]["subject_id"] = "subject_2"
+    separate = api("/validate", {"records": records, "mode": "auto_fix"})
+    check(not any(item["code"] == "POSE_CONFLICT" for item in separate["report"]), "Different subjects falsely conflicted")
+    raw = "solo, 2girls, sitting, running, a painting of a runner"
+    checked = api("/validate", {"text": raw, "auto_fix": True})
+    check(checked["text"] == raw and any(item["code"] == "POTENTIAL_CONFLICT" for item in checked["report"]), "Raw text was destructively repaired")
+    required = api("/validate", {"records": [], "required_fields": ["pose"]})
+    check(required["report"][0]["code"] == "MISSING_REQUIRED_FIELD", "Required field check missing")
+    api("/validate", {"records": [], "decisions": []}, expected=400)
+    api("/validate", {"records": [], "text": "ambiguous"}, expected=400)
+    return {"warn_auto_manual_modes": True, "manual_and_locked_content_protected": True,
+            "different_subjects_not_conflicted": True, "repair_report_and_node_parity": True,
+            "raw_text_advisory_only": True, "structured_requests_validated": True}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--comfy-root", type=Path, required=True)
     parser.add_argument("--stage3", action="store_true", help="also check APS routes and DOM interaction tests")
+    parser.add_argument("--stage4", action="store_true", help="also check scoped semantic API modes (implies --stage3)")
     args = parser.parse_args()
     comfy = args.comfy_root.resolve()
     check((comfy / "main.py").is_file(), "ComfyUI main.py not found")
@@ -240,11 +283,13 @@ def main():
                 time.sleep(0.25)
             print("Registered server is ready; checking queues and native text links.", flush=True)
             evidence = run_checks(base)
-            if args.stage3:
+            if args.stage3 or args.stage4:
                 evidence["stage3"] = run_stage3_checks(base)
                 subprocess.run(["node", "--test", str(ROOT / "tests" / "frontend.test.mjs")], cwd=ROOT,
                                env={**os.environ, "APS_TEST_BASE": base}, check=True, timeout=90)
                 evidence["stage3"]["dom_test_groups_passed"] = 3
+            if args.stage4:
+                evidence["stage4"] = run_stage4_checks(base)
             evidence.update(plugin_version=aps.__version__, comfy_root=str(comfy),
                             system=system["system"], base_url=base, model_loaded=False)
             atomic_write_json(runtime / "result.json", evidence, backup=False)

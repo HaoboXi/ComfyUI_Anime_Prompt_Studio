@@ -1,6 +1,6 @@
 # 数据、随机与面板状态契约
 
-schema_version 为整数 1。Stage 1 已提供 data/schema 下的 JSON Schema 和标准库运行时校验。运行时另外检查字节长度、有限数、跨条目引用、锁定依赖和快照作用域。以下涉及完整语义规则的字段仍为 Stage 4 规划。
+schema_version 为整数 1。data/schema 提供 JSON Schema，运行时另外检查字节长度、有限数、跨条目引用、锁定依赖和快照作用域。Stage 4 以可选字段扩展 v1 记录，旧记录仍可读取；缺少左右手槽位时不猜测手部作用域。
 
 ## 数据条目
 
@@ -30,7 +30,9 @@ schema_version 为整数 1。Stage 1 已提供 data/schema 下的 JSON Schema �
 
 服装独立保存 category、tags、components（top/bottom/legwear/shoes/accessories）。姿势独立保存 body、head、left_arm、right_arm、left_hand、right_hand、legs、camera，避免合成后丢失左右手和动作作用域。appearance 支持对子字段单独选择与锁定。
 
-Stage 1 TagRecord 包含 text、field_id、section、source（random/manual/binding）、locked、subject_id、moment_id。exclusive_group、incompatible_with、requires、priority、severity 属于 Stage 4 规则扩展，目前不接受这些字段。手工自由文本保留原文，不推断为角色、姿势或自然语言内提到的另一个主体动作。
+TagRecord 必含 text、field_id、section、source（random/manual/binding）、locked、subject_id、moment_id；可选 slot、exclusive_group、incompatible_with、requires、priority、severity。slot 标记 body、left_hand、right_hand、camera、bottom 等位置；priority 是 0–1000 的整数，severity 为 info/warning/error。requires 和 incompatible_with 是精确标签列表，不执行代码或字符串子串推断。
+
+catalog 条目与 custom 选择可以声明 constraints 对象：键为该条目实际包含的标签，值为上述可选约束字段。不存在的标签、未知字段和非法优先级会报错。catalog 的标签必须独立数组项，不能把一组逗号标签塞进一个条目；custom 输入可使用逗号描述，由共享边界解析器拆分并保留合法权重语法。
 
 规则集中放在 data/rules JSON，通过字段、主体、时刻和槽位限定作用域。例如同一主体同一时刻 body 主动作互斥；不同主体的 sitting 与 running 不判冲突。左右手分别分组。原始自由文本无法确定作用域时最多警告，不自动语义删词。
 
@@ -56,7 +58,9 @@ Stage 1 TagRecord 包含 text、field_id、section、source（random/manual/bind
   "user_positive": "",
   "user_negative": "",
   "manual_overrides": {"positive": null, "negative": null},
-  "validation_mode": "warn"
+  "validation_mode": "warn",
+  "repair_decisions": {},
+  "required_fields": []
 }
 ```
 
@@ -78,11 +82,17 @@ manual_overrides 的 null 表示使用生成结果，字符串（包括空串）
 - 单独重抽 outfit 会将 binding.outfit 切换为 independent，避免角色默认服装阻止重抽；之后显式设回 prefer_default 可恢复绑定。
 - 自动去重及修复也不能移除锁定的结构化字段。两个锁定值冲突保持原样，报告 unresolved。输出中重复文本可稳定合并，但 metadata 保留全部来源。
 
+validation_mode 为 warn、auto_fix 或 manual。warn 保留原始结构化记录；auto_fix 保护锁定及局部重抽外的冻结字段，再按手动来源、声明优先级、稳定顺序处理。同级手动冲突不自动删除；闭眼/眼神等有歧义规则禁用自动删除。requires 和 required_fields 缺失只报告，不编造标签。
+
+manual 使用报告中的 issue.id 和 options[].remove 设置 repair_decisions。选项只能指向当前冲突中可移除的记录，锁定/冻结内容不可选；旧决定不匹配当前问题时报告 STALE_REPAIR_DECISION 并忽略。未知标签仅表示未收入本地规则/词库，不表示无效，不删除。
+
 ## 结果与序列化
 
 GenerationResult：schema_version、positive、negative、generated_positive、generated_negative、actual_seed、metadata、report。
 
-metadata 包含 selections、resolved_values、reroll_counters、affected_fields、engine_version、profile_id/profile_digest、catalog_digest、规范化配置，以及 character_count（不是 CLIP token 数）。report 为结构化 issue 数组，每条含 code、severity、fields、message、action、before、after、resolved。
+metadata 包含 selections、resolved_values、reroll_counters、affected_fields、engine_version、profile_id/profile_digest、catalog_digest、rules_digest、规范化配置，以及 character_count（不是 CLIP token 数）。report 包含 code、severity、fields、message、action、before、after、resolved；结构化冲突另外包含 issue.id、作用域、记录 ID、修复选项及保留原因。规则/引擎/词库版本变化不承诺沿用旧提示词，复现需匹配这些摘要与版本。
+
+输出序列化去重单独报告 SERIALIZED_DUPLICATE，作用域为 generated；它不删除结构化来源。最终 manual_overrides 始终原样保留，即使自动生成版本已修复。
 
 Illustrious profile 配置输出顺序：质量、人数、身份、外貌、服装、身体、手、表情、眼神、构图、场景、光照、风格、补充。正负向分别处理，不跨方向去重。不移除下划线、不改作品括号、不把自然语言转成标签。逗号分割必须识别转义和括号层级，避免破坏合法加权内容；仅完全相同的规范标签去重。
 

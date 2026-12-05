@@ -3,7 +3,7 @@
 from pathlib import Path
 
 DATA_ROOT = Path(__file__).resolve().parent / "data"
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.4.0"
 SCHEMA_VERSION = 1
 MAX_SEED = 2**53 - 1
 MAX_TEXT = 32768

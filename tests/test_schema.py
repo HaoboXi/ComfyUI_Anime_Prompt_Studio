@@ -13,7 +13,7 @@ class SchemaTests(unittest.TestCase):
                  {"candidate_weights": {"pose": {"a": 10**1000}}}, {"locked_fields": [{}]},
                  {"reroll_counters": {"pose": -1}}, {"selections": {"missing": {"mode": "random"}}},
                  {"selections": {"pose": {"mode": "selected", "ids": [{}]}}},
-                 {"binding": {"appearance": "invented"}}, {"validation_mode": "auto_fix"},
+                 {"binding": {"appearance": "invented"}}, {"validation_mode": "guess"},
                  {"manual_overrides": {"positive": False}}, {"user_negative": "x" * 32769}, {"user_positive": "\ud800"}]
         for value in cases:
             with self.subTest(value=str(value)[:100]), self.assertRaises(ValidationError):

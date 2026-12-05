@@ -1,6 +1,6 @@
 # 架构与目录设计
 
-状态：Stage 1 核心、Stage 2 节点、Stage 3 API 与面板代码已实现。API/DOM/队列测试通过，真实浏览器视觉验收待补齐；完整语义规则留在 Stage 4。
+状态：Stage 1 核心、Stage 2 节点、Stage 3 API/面板与 Stage 4 有限结构化规则已实现。API/DOM/队列测试通过，真实浏览器视觉验收待补齐；真实出图与发布准备尚未执行。
 
 ## 四层边界
 
@@ -30,6 +30,9 @@ ComfyUI_Anime_Prompt_Studio/
     randomizer.py       # 启用概率及加权候选
     resolver.py         # 角色绑定与字段来源解析
     validator.py        # 规则报告和保守修复
+    semantic.py         # 主体/时刻/槽位约束、优先级和修复选项
+    rules.py            # 声明式规则校验与摘要
+    tokens.py           # 共享提示词边界解析
     serializer.py       # 提示词解析、稳定去重、结果编码
   adapters/{base.py,illustrious_xl.py}
   data/
@@ -84,3 +87,5 @@ ComfyUI_Anime_Prompt_Studio/
 | 模型效果未经证实 | quality 默认词是初始配置，真实 Illustrious XL 出图对照后才评价 |
 
 架构检查结论：采用标准库核心、JSON 数据和薄集成层可满足任务边界。进入 Stage 1 不需要更改现有 ComfyUI；Stage 0 的实际融合连线分析仍有外部输入缺口。
+
+Stage 4 补充：规则数据单独存于 data/rules，记录规则摘要用于复现和节点缓存失效。修复顺序为锁定/局部冻结范围、手动来源、声明优先级、稳定的随机来源顺序；同级手动冲突保留。有歧义的规则可声明 auto_fix=false，不执行自动删除。未解析的自由文本不推断主体与动作槽位。

@@ -14,6 +14,8 @@ from .core.library import UserLibrary
 from .core.schema import ValidationError, config_with_overrides, integer, object_value, require
 from .core.storage import parse_json
 from .core.validator import validate_prompt_text
+from .core.rules import RuleSet
+from .core.semantic import local_known_tags, validate_records
 
 MAX_BODY = 256 * 1024
 LOGGER = logging.getLogger(__name__)
@@ -46,7 +48,7 @@ def endpoint(handler):
             return web.json_response({"ok": True, "data": data})
         except ValidationError as exc:
             status = {"REVISION_CONFLICT": 409, "BODY_TOO_LARGE": 413, "UNSUPPORTED_MEDIA_TYPE": 415,
-                      "MISSING_REFERENCE": 404, "UNSUPPORTED_VERSION": 422, "UNKNOWN_USER": 403}.get(exc.code, 400)
+                      "MISSING_REFERENCE": 404, "UNSUPPORTED_VERSION": 422, "UNKNOWN_USER": 403, "INVALID_RULES": 500}.get(exc.code, 400)
             return web.json_response({"ok": False, "error": {"code": exc.code, "message": str(exc), "field": exc.field}}, status=status)
         except Exception:
             LOGGER.exception("APS request failed")
@@ -77,7 +79,7 @@ def register_routes(server, plugin_version):
     async def health(request):
         return {"plugin_version": plugin_version, "schema_version": 1, "profiles": ["illustrious_xl"],
                 "storage_mode": "comfy_user" if hasattr(server.user_manager, "get_request_user_filepath") else "single_user_fallback",
-                "catalog_mode": "builtin", "semantic_validation": "syntax_and_duplicates_only"}
+                "catalog_mode": "builtin", "semantic_validation": "scoped_rules_raw_text_advisory"}
 
     @routes.get("/aps/v1/profiles")
     @endpoint
@@ -148,7 +150,17 @@ def register_routes(server, plugin_version):
     @routes.post("/aps/v1/validate")
     @endpoint
     async def validate(request):
-        body = await body_json(request, ("text", "model_profile", "auto_fix"), ("text",))
+        body = await body_json(request, ("text", "records", "model_profile", "auto_fix", "mode", "decisions", "required_fields"))
+        require(("text" in body) != ("records" in body), "supply exactly one of text or records")
+        require(body.get("model_profile", "illustrious_xl") == "illustrious_xl", "unsupported model_profile", "model_profile")
+        if "records" in body:
+            require("auto_fix" not in body, "structured validation uses mode, not auto_fix")
+            rules, catalog = RuleSet.load(), Catalog.load()
+            result = await asyncio.to_thread(validate_records, body["records"], mode=body.get("mode", "warn"), decisions=body.get("decisions"),
+                                             required_fields=body.get("required_fields", []), rules=rules,
+                                             known_tags=local_known_tags(catalog, rules))
+            return {"records": result.records, "report": result.report, "rules_digest": result.rules_digest}
+        require(not any(key in body for key in ("mode", "decisions", "required_fields")), "raw text uses auto_fix; scoped repair requires records")
         result = validate_prompt_text(body["text"], body.get("model_profile", "illustrious_xl"), body.get("auto_fix", False))
         return {"text": result.text, "report": result.report}
 

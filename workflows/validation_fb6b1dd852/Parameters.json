@@ -1,0 +1,1 @@
+{"batch_size":1,"cfg":8.0,"checkpoint":"WAI-Nsfw-Illustrious-17.safetensors","denoise":1.0,"height":512,"lora":"Honkai_Starrail_Style_Lora.safetensors","sampler_name":"euler","scheduler":"simple","seed":0,"steps":20,"strength_clip":1.0,"strength_model":1.0,"width":512}

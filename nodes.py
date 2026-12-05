@@ -7,6 +7,8 @@ from .core.schema import ValidationError, config_with_overrides, require
 from .core.serializer import merge_prompt
 from .core.storage import canonical_bytes, parse_json
 from .core.validator import validate_prompt_text
+from .core.rules import RuleSet
+from .config import ENGINE_VERSION
 
 MAX_CONFIG_BYTES = 256 * 1024
 
@@ -49,7 +51,7 @@ class APSPromptComposer:
         if seed == -1:
             return float("nan")
         catalog = Catalog.load()
-        return (catalog.digest, catalog.profile_digest)
+        return (ENGINE_VERSION, catalog.digest, catalog.profile_digest, RuleSet.load().digest)
 
     def compose(self, model_profile, seed, config_json):
         config = parse_composer_config(model_profile, seed, config_json)
@@ -62,7 +64,7 @@ class APSPromptValidator:
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("text", "report")
     FUNCTION = "validate"
-    DESCRIPTION = "Check exact duplicates and delimiter syntax. Semantic checks arrive in Stage 4."
+    DESCRIPTION = "Check syntax, exact duplicates and potential conflicts. Raw text semantic matches are advisory."
 
     @classmethod
     def INPUT_TYPES(cls):
