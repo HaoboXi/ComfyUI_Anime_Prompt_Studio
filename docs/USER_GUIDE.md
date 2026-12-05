@@ -4,6 +4,8 @@
 
 将插件目录复制到 ComfyUI/custom_nodes 下的独立目录，复制时排除 `.runtime`、`__pycache__` 和本地用户数据。当前没有额外 Python 依赖。重启后搜索 Anime Prompt Studio，可以使用 Composer、Validator、Merge 三个节点。
 
+0.4.0rc1 提供可直接解压的候选 ZIP，已排除开发缓存和用户数据，参见 INSTALLATION.md。不要将整个开发项目（尤其 .runtime）复制到安装目录；更新时也不要在 custom_nodes 中同时保留两个 APS 版本。
+
 Composer 的 seed 控件和 model_profile 控件优先于 config_json 中的同名值。默认 config_json 已可生成；seed=-1 每次执行生成新实际种子，metadata 输出记录 actual_seed，固定 seed 保持可复现。config_json 不使用 ComfyUI 的动态提示词扩展，以免其中括号被前端改写。
 
 导入 examples/APS_Illustrious_Minimal.json 后，两个原生 CLIPTextEncode 的 text 已接到 Composer 的正负向输出。clip 输入需要连接你已有模型流程的 CLIP 输出；两个 CONDITIONING 输出再接入原流程。示例未选择 Checkpoint 或 LoRA，没有修改现有采样参数。

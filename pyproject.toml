@@ -1,0 +1,15 @@
+[project]
+name = "anime-prompt-studio"
+version = "0.4.0rc1"
+description = "Standalone anime prompt composition and native ComfyUI integration"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.aps]
+install-method = "copy-folder-to-custom_nodes"
+release-channel = "candidate"
+engine-version = "0.4.0"
+schema-version = 1
+tested-comfyui = "0.33.0"
+tested-frontend = "1.49.6"
+license-status = "not specified by project owner"

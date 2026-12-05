@@ -4,7 +4,13 @@
 
 项目开发目录：`D:\面试Project\项目\ComfyUI_Anime_Prompt_Studio`。
 
-当前版本：`0.4.0`。核心、节点、面板/API 与结构化规则已实现。Stage 5 已使用本机 Illustrious XL + 星铁风格 LoRA 完成独立基线的真实编码、采样和出图；受控后端下，APS 与相同提示词的原生流程逐像素一致。实际浏览器视觉验收、原融合工作流对比与正式发布准备仍待完成。
+当前版本：`0.4.0rc1` 安装候选版，引擎版本仍为 0.4.0。核心、节点、面板/API 与结构化规则已实现，已有真实模型出图和隔离目录的 ZIP 安装验证。实际浏览器视觉验收、原融合工作流对比及跨机器验证仍待完成，不标为 V1.0 全量验收通过。
+
+## 安装候选包
+
+开发项目的 dist 目录提供 `ComfyUI_Anime_Prompt_Studio-0.4.0rc1.zip`、`.zip.sha256` 和 `.zip.validation.json`。最后一个文件记录与 ZIP 哈希绑定的实际安装验证结果；重新构建后，旧结果不会自动当成新包通过。
+
+解压后把唯一的 ComfyUI_Anime_Prompt_Studio 文件夹放入 ComfyUI/custom_nodes 并重启，不需要 pip 安装或独立服务。参见 [安装与升级](docs/INSTALLATION.md)、[候选包验证报告](docs/STAGE6_REPORT.md)、[更新记录](CHANGELOG.md)。本轮没有公开上传、发布或指定开源许可证。
 
 [查看实测图片](workflows/validation_fb6b1dd852/images/aps_00001_.png) · [实测 APS 工作流](workflows/validation_fb6b1dd852/APS_Workflow.json) · [Stage 5 验收报告](docs/STAGE5_REPORT.md)
 
@@ -72,6 +78,7 @@ assert first.metadata["resolved_values"]["pose"] == second.metadata["resolved_va
 - [Stage 3 面板、API 与测试边界](docs/STAGE3_REPORT.md)
 - [Stage 4 语义规则与误删防护](docs/STAGE4_REPORT.md)
 - [Stage 5 真实模型与独立基线](docs/STAGE5_REPORT.md)
+- [Stage 6 候选安装包与干净目录验证](docs/STAGE6_REPORT.md)
 - [后续工作流目录](workflows/README.md)
 - [核心引擎使用说明](docs/USER_GUIDE.md)
 
