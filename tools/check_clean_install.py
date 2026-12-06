@@ -177,7 +177,7 @@ def main():
         extensions = request(base, "/extensions")
         extension = next((value for value in extensions if value.endswith(f"/{plugin.name}/extension.js")), None)
         require(extension is not None, "ZIP frontend extension not discovered")
-        for name in ("extension.js", "panel.js", "state.js", "components.js", "styles.css"):
+        for name in ("extension.js", "panel.js", "state.js", "components.js", "report.js", "styles.css"):
             url = base + extension.removesuffix("extension.js") + name
             with urllib.request.urlopen(url, timeout=10) as response:
                 actual = response.read()

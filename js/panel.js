@@ -1,5 +1,6 @@
 import { StudioState, CATEGORIES, APPEARANCE, FIELDS } from "./state.js";
 import { el, button, labeled, setValue, downloadJSON } from "./components.js";
+import { reportSummary, reportIcon, renderReport } from "./report.js";
 
 const copy = value => JSON.parse(JSON.stringify(value));
 
@@ -73,6 +74,10 @@ export class StudioPanel {
         this.status = el("p", "aps-status"); this.status.setAttribute("role", "status");
         this.notice = el("p", "aps-notice"); this.notice.setAttribute("role", "alert");
         this.root.append(this.status, this.notice);
+        this.reportAlert = el("div", "aps-report-alert"); this.reportAlert.hidden = true;
+        this.reportAlert.setAttribute("aria-atomic", "true");
+        this.root.append(this.reportAlert);
+        this.reportSignature = ""; this.alertSignature = "";
         const library = el("details", "aps-library");
         library.append(el("summary", "", "预设 · 保存、载入与导入导出"));
         const presetTools = el("div", "aps-toolbar");
@@ -157,9 +162,10 @@ export class StudioPanel {
             block.append(title, area, button("恢复自动结果", () => this.state.edit(config => { config.manual_overrides[direction] = null; })), details, labeled(direction === "positive" ? "正向补充描述（追加）" : "负向补充描述（追加）", extra));
             prompts.append(block);
         }
-        this.report = el("pre", "aps-report"); this.report.setAttribute("aria-label", "生成报告");
-        this.repairChoices = el("div", "aps-repair-choices"); this.repairChoices.setAttribute("aria-label", "手动修复选项");
-        prompts.append(el("h3", "", "Report"), this.report, this.repairChoices); this.root.append(prompts);
+        this.report = el("section", "aps-report"); this.report.setAttribute("aria-label", "生成报告"); this.report.tabIndex = -1;
+        this.repairChoices = el("div", "aps-report-body"); this.repairChoices.setAttribute("aria-label", "报告详情与修复选项");
+        this.report.append(this.repairChoices);
+        prompts.append(el("h3", "", "生成报告 / Report"), this.report); this.root.append(prompts);
         this.render();
         if (this.node && !this.state) void this.bind(this.node);
         void this.guard(() => this.bootstrap());
@@ -214,7 +220,7 @@ export class StudioPanel {
         this.nodeLabel.textContent = this.node ? `当前节点 #${this.node.id} · ${this.node.title || "Prompt Composer"}` : "从 Composer 节点的按钮打开工作室";
         const state = this.state;
         this.root.classList.toggle("aps-unbound", !state);
-        if (!state) return;
+        if (!state) { this.reportAlert.hidden = true; return; }
         const field = this.field();
         const config = state.config;
         const locked = config.locked_fields.includes(field);
@@ -246,22 +252,34 @@ export class StudioPanel {
             setValue(this[`extra_${direction}`], config[`user_${direction}`] || "");
             this.generated[direction].textContent = state.result?.[`generated_${direction}`] || "";
         }
-        this.report.textContent = state.result ? `${state.result.metadata.character_count.positive} 个正向字符 · ${state.result.metadata.character_count.negative} 个负向字符（非 Token）\n${state.result.report.map(item => `[${item.code}] ${item.resolved ? "已修复 · " : ""}${item.message}${item.reason ? `\n${item.reason}` : ""}`).join("\n") || "已按当前结构化规则检查，无报告项；规则覆盖范围有限。"}` : "等待生成";
-        this.repairChoices.replaceChildren();
-        if (config.manual_overrides.positive != null && state.result?.report.some(item => !item.resolved && item.options?.length)) {
-            this.repairChoices.append(el("p", "aps-muted", "以下修复作用于自动生成版本；最终手动提示词保持不变。"));
-        }
-        for (const issue of state.result?.report || []) {
-            if (issue.resolved || !issue.options?.length) continue;
-            const choices = el("div", "aps-repair-item"); choices.append(el("p", "aps-muted", issue.message));
-            for (const option of issue.options) {
-                const choose = button(option.label, () => this.state.edit(config => {
+        this.renderReports();
+    }
+    renderReports() {
+        const state = this.state, manualPositive = state.config.manual_overrides.positive != null;
+        const signature = JSON.stringify([state.result?.report, state.result?.metadata.character_count, manualPositive, state.busy, state.error]);
+        if (signature !== this.reportSignature) {
+            this.reportSignature = signature;
+            renderReport(this.repairChoices, { result: state.result, manualPositive, busy: state.busy, error: state.error,
+                onRepair: (issue, option) => this.state.edit(config => {
                     config.validation_mode = "manual"; config.repair_decisions ??= {}; config.repair_decisions[issue.id] = option.remove;
-                }, 0));
-                choose.disabled = state.busy || Boolean(state.error); choices.append(choose);
-            }
-            this.repairChoices.append(choices);
+                }, 0) });
         }
+        const counts = reportSummary(state.result?.report || []);
+        const tone = counts.error ? "error" : "warning";
+        const alertSignature = JSON.stringify([counts.error, counts.warning, state.busy, Boolean(state.error)]);
+        if (alertSignature === this.alertSignature) return;
+        this.alertSignature = alertSignature;
+        this.reportAlert.hidden = !counts.error && !counts.warning;
+        this.reportAlert.className = `aps-report-alert aps-tone-${tone}`;
+        // Announce only settled reports; edits must not repeatedly interrupt typing.
+        this.reportAlert.setAttribute("role", tone === "error" && !state.busy && !state.error ? "alert" : "status");
+        const text = counts.error ? `发现 ${counts.error} 项未解决的冲突或错误${counts.warning ? `，另有 ${counts.warning} 项警告` : ""}` : `${counts.warning} 项警告需要留意`;
+        const stale = state.busy ? "上次预览 · 正在更新：" : state.error ? "上次成功预览：" : "";
+        const jump = button("查看并处理", () => {
+            const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+            this.report.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" }); this.report.focus({ preventScroll: true });
+        });
+        this.reportAlert.replaceChildren(reportIcon(tone), el("strong", "", stale + text), jump);
     }
     renderCards(field, locked) {
         const config = this.state.config;

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { JSDOM } from "../.runtime/frontend-tests/node_modules/jsdom/lib/api.js";
 import { StudioState } from "../js/state.js";
 import { StudioPanel } from "../js/panel.js";
+import { reportTone, reportSummary } from "../js/report.js";
 
 const dom = new JSDOM("<!doctype html><main id='test'></main>", { url: "http://aps.test/" });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, Option: dom.window.Option });
@@ -179,6 +180,64 @@ test("late preset save refreshes library without selecting it on another node", 
     panel.unmount(); host.remove();
 });
 
+test("report differentiates scoped conflicts, advisory warnings and resolved items", () => {
+    const scoped = { code: "POSE_CONFLICT", severity: "warning", scope: { subject_id: "subject_1" }, records: [{ text: "sitting" }, { text: "standing" }] };
+    assert.equal(reportTone(scoped), "error");
+    assert.equal(reportTone({ ...scoped, auto_fix_allowed: false }), "warning");
+    assert.equal(reportTone({ ...scoped, resolved: true }), "success");
+    assert.equal(reportTone({ ...scoped, scope: undefined }), "warning");
+    assert.equal(reportTone({ code: "POTENTIAL_CONFLICT", severity: "warning" }), "warning");
+    assert.equal(reportTone({ code: "UNKNOWN_TAG", severity: "info" }), "info");
+    assert.equal(reportTone({ code: "FUTURE_ERROR", severity: "error" }), "error");
+});
+
+test("report cards show prominent alerts, safe tag text and working inline repairs", async () => {
+    const panel = new StudioPanel(async (path, body) => fakeLibrary(path, body));
+    const host = document.createElement("main"); document.body.append(host); panel.mount(host);
+    await panel.bind(node(60)); await ready(panel);
+    const conflict = { id: "pose-test", code: "POSE_CONFLICT", severity: "warning", message: "Conflicting poses",
+        scope: { subject_id: "subject_1" }, records: [{ text: "sitting" }, { text: "standing" }],
+        fields: ["pose"], options: [{ label: "移除 sitting，保留另一项", remove: ["sitting-id"] }] };
+    panel.state.result.report = [
+        { code: "UNKNOWN_TAG", severity: "info", message: "Preserved", before: '<img src=x onerror="bad()">' },
+        { code: "POTENTIAL_CONFLICT", severity: "warning", message: "Advisory only" },
+        conflict,
+    ];
+    panel.render();
+    assert.equal(panel.reportAlert.hidden, false);
+    assert.equal(panel.reportAlert.getAttribute("role"), "alert");
+    assert.ok(panel.reportAlert.classList.contains("aps-tone-error"));
+    assert.match(panel.reportAlert.textContent, /1 项未解决/);
+    const cards = panel.report.querySelectorAll(".aps-report-item");
+    assert.equal(cards[0].dataset.code, "POSE_CONFLICT"); // actionable issues first
+    assert.equal(cards[1].dataset.tone, "warning");
+    assert.equal(cards[1].querySelector(".aps-report-icon").textContent, "⚠");
+    assert.equal(panel.report.querySelector("img"), null);
+    const info = panel.report.querySelector('details[data-report-key="info"]');
+    assert.equal(info.open, false); info.open = true;
+    let scrolled = false;
+    panel.report.scrollIntoView = () => { scrolled = true; };
+    panel.reportAlert.querySelector("button").click();
+    assert.equal(scrolled, true); assert.equal(document.activeElement, panel.report);
+    panel.repairChoices.querySelector(".aps-report-actions button").click();
+    await ready(panel);
+    assert.deepEqual(panel.state.config.repair_decisions["pose-test"], ["sitting-id"]);
+    panel.state.config.manual_overrides.positive = "sitting, standing";
+    panel.state.result.report = [{ ...conflict, resolved: true, after: "standing" }]; panel.render();
+    assert.equal(panel.reportAlert.hidden, true);
+    assert.match(panel.report.textContent, /自动版本已修复/);
+    assert.match(panel.report.textContent, /最终正向提示词仍为手动覆盖/);
+    assert.equal(panel.report.querySelector(".aps-report-item").dataset.tone, "success");
+    assert.equal(panel.report.querySelectorAll(".aps-report-actions button").length, 0);
+    panel.state.result.report = [{ code: "POTENTIAL_CONFLICT", severity: "warning", message: "Advisory" }]; panel.render();
+    assert.equal(panel.reportAlert.getAttribute("role"), "status");
+    assert.ok(panel.reportAlert.classList.contains("aps-tone-warning"));
+    assert.deepEqual(reportSummary(panel.state.result.report), { error: 0, warning: 1, success: 0, info: 0 });
+    panel.state.result.report = [{ code: "UNKNOWN_TAG", severity: "info", message: "Preserved" }]; panel.render();
+    assert.equal(panel.reportAlert.hidden, true);
+    panel.unmount(); host.remove();
+});
+
 test("real API DOM interactions, persistence, local reroll and node parity", { skip: !process.env.APS_TEST_BASE }, async () => {
     const panel = new StudioPanel(request);
     panel.mount(document.getElementById("test"));
@@ -259,6 +318,8 @@ test("real API DOM interactions, persistence, local reroll and node parity", { s
     reopened.customText.value = "sitting, running";
     reopened.customApply.click(); await ready(reopened);
     assert.ok(reopened.state.result.report.some(item => item.code === "POSE_CONFLICT"));
+    assert.equal(reopened.report.querySelector('[data-code="POSE_CONFLICT"]').dataset.tone, "error");
+    assert.ok(reopened.reportAlert.classList.contains("aps-tone-error"));
     change(reopened.validationMode, "auto_fix"); await ready(reopened);
     assert.equal(reopened.state.config.resolved_values.pose.tags.length, 2); // equal manual priority -> preserved
     const repair = reopened.repairChoices.querySelector("button");
@@ -268,5 +329,6 @@ test("real API DOM interactions, persistence, local reroll and node parity", { s
     assert.deepEqual(reopened.state.config.resolved_values.pose.tags.map(tag => tag.text), ["running"]);
     assert.equal(reopened.outputs.positive.value, "My edited final prompt");
     assert.ok(reopened.state.result.report.some(item => item.code === "POSE_CONFLICT" && item.resolved));
+    assert.equal(reopened.report.querySelector('[data-code="POSE_CONFLICT"]').dataset.tone, "success");
     reopened.state.dispose();
 });

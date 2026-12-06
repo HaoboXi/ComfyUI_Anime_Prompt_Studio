@@ -1,6 +1,6 @@
 # 安装与升级
 
-本包是 **0.4.0rc2 候选版本**，不是 V1.0 全部验收通过的声明。实际模型链路已验证；真实浏览器 UI 验收和原融合工作流对比仍未完成。项目所有者尚未指定开源许可证，本轮只交付本地测试安装包，不执行公开发布或上传。
+本包是 **0.4.0rc3 候选版本**，不是 V1.0 全部验收通过的声明。实际模型链路已验证；rc2 面板核心交互已由用户手工验收，rc3 报告新样式和原融合工作流对比仍待验收。项目所有者尚未指定开源许可证，本轮只交付本地测试安装包，不执行公开发布或上传。
 
 ## 环境
 
@@ -11,7 +11,7 @@
 
 ## 安装
 
-1. 如有 SHA-256 校验文件，可运行 `Get-FileHash .\ComfyUI_Anime_Prompt_Studio-0.4.0rc2.zip -Algorithm SHA256` 与 `.sha256` 比对。
+1. 如有 SHA-256 校验文件，可运行 `Get-FileHash .\ComfyUI_Anime_Prompt_Studio-0.4.0rc3.zip -Algorithm SHA256` 与 `.sha256` 比对。
 2. 解压 ZIP，将里面唯一的 `ComfyUI_Anime_Prompt_Studio` 文件夹放到 `ComfyUI/custom_nodes/`。
 3. 确认实际路径是 `ComfyUI/custom_nodes/ComfyUI_Anime_Prompt_Studio/__init__.py`，避免多套一层同名目录。
 4. 正常重启 ComfyUI，再重新载入浏览器页面。搜索 Anime Prompt Studio，应该能找到 Composer、Validator、Merge。
@@ -25,7 +25,7 @@
 
 [真实出图样例](../workflows/README.md) 引用了验证机器上已有的 WAI Illustrious 与星铁风格 LoRA。其他机器若没有同名文件，需要在新样例流程中自行选择本机模型；安装插件本身不需要这些模型。样例不等于画质参数推荐。
 
-Composer 的 Open Anime Prompt Studio 按钮注册原生侧栏。面板/API/DOM 已测试，但真实浏览器挂载、视觉布局及文件选择器流程仍待验收；候选版不能隐去这个限制。
+Composer 的 Open Anime Prompt Studio 按钮注册原生侧栏。rc2 的挂载、布局、文件选择器及核心交互已经用户手工验收，rc3 新增报告样式仍待用户确认；见[手工验收记录](MANUAL_ACCEPTANCE.md)与 [RC3 报告](RC3_REPORT.md)。
 
 ## 数据、升级与回退
 

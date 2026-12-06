@@ -1,0 +1,137 @@
+{
+  "all_three_nodes_executed_without_panel": true,
+  "base_url": "http://127.0.0.1:57717",
+  "comfy_root": "E:\\comfyui\\ComfyUI_windows_portable_nvidia_cu126\\ComfyUI_windows_portable\\ComfyUI",
+  "fixed_seed_cache_hit": true,
+  "fixed_seed_queue_matches_core": true,
+  "invalid_config_rejected_before_queue": true,
+  "model_loaded": false,
+  "native_clip_encoding_executed": false,
+  "native_clip_preflight_expected_error": "required_input_missing: clip",
+  "native_clip_text_links_accepted": true,
+  "plugin_version": "0.4.0rc3",
+  "random_actual_seeds": [
+    8452079569742050,
+    3861755268537792
+  ],
+  "random_seed_cache_bypassed": true,
+  "registered_nodes": [
+    "APSPromptComposer",
+    "APSPromptValidator",
+    "APSPromptMerge"
+  ],
+  "stage3": {
+    "api_preview_matches_node_core": true,
+    "chunked_body_limit": true,
+    "dom_test_groups_passed": 11,
+    "extension_discovered": true,
+    "favorites_persisted": true,
+    "health": {
+      "catalog_mode": "builtin",
+      "plugin_version": "0.4.0rc2",
+      "profiles": [
+        "illustrious_xl"
+      ],
+      "schema_version": 1,
+      "semantic_validation": "scoped_rules_raw_text_advisory",
+      "storage_mode": "comfy_user"
+    },
+    "local_reroll_preserves_other_fields": true,
+    "preset_revision_backup_and_roundtrip": true,
+    "structured_errors_and_limits": true,
+    "visual_browser_test": false
+  },
+  "stage4": {
+    "different_subjects_not_conflicted": true,
+    "manual_and_locked_content_protected": true,
+    "raw_text_advisory_only": true,
+    "repair_report_and_node_parity": true,
+    "structured_requests_validated": true,
+    "warn_auto_manual_modes": true
+  },
+  "successful_prompt_ids": [
+    "7a8ce5f7-a680-45b9-b3fd-6d230610831a",
+    "d32952e2-94b9-4302-bc5b-655cb37c75e9",
+    "80399e60-389c-40d4-9c86-28d44c5b1b2a",
+    "644add04-6fbf-4aca-b0e3-0ea201c7f73f"
+  ],
+  "system": {
+    "argv": [
+      "E:\\comfyui\\ComfyUI_windows_portable_nvidia_cu126\\ComfyUI_windows_portable\\ComfyUI\\main.py",
+      "--cpu",
+      "--listen",
+      "127.0.0.1",
+      "--port",
+      "57717",
+      "--disable-auto-launch",
+      "--disable-all-custom-nodes",
+      "--whitelist-custom-nodes",
+      "ComfyUI_Anime_Prompt_Studio",
+      "--disable-api-nodes",
+      "--extra-model-paths-config",
+      "D:\\面试Project\\项目\\ComfyUI_Anime_Prompt_Studio\\.runtime\\stage2_06fef05d22\\extra_paths.yaml",
+      "--user-directory",
+      "D:\\面试Project\\项目\\ComfyUI_Anime_Prompt_Studio\\.runtime\\stage2_06fef05d22\\user",
+      "--input-directory",
+      "D:\\面试Project\\项目\\ComfyUI_Anime_Prompt_Studio\\.runtime\\stage2_06fef05d22\\input",
+      "--output-directory",
+      "D:\\面试Project\\项目\\ComfyUI_Anime_Prompt_Studio\\.runtime\\stage2_06fef05d22\\output",
+      "--temp-directory",
+      "D:\\面试Project\\项目\\ComfyUI_Anime_Prompt_Studio\\.runtime\\stage2_06fef05d22\\temp",
+      "--database-url",
+      "sqlite:///:memory:"
+    ],
+    "comfy_package_versions": [
+      {
+        "installed": "1.49.6",
+        "name": "comfyui-frontend-package",
+        "required": "1.49.6"
+      },
+      {
+        "installed": "0.11.41",
+        "name": "comfyui-workflow-templates",
+        "required": "0.11.41"
+      },
+      {
+        "installed": "0.5.10",
+        "name": "comfyui-embedded-docs",
+        "required": "0.5.10"
+      },
+      {
+        "installed": "0.2.31",
+        "name": "comfy-kitchen",
+        "required": "0.2.31"
+      },
+      {
+        "installed": "0.4.13",
+        "name": "comfy-aimdo",
+        "required": "0.4.13"
+      }
+    ],
+    "comfyui_version": "0.33.0",
+    "deploy_environment": "local-git",
+    "embedded_python": true,
+    "installed_templates_version": "0.11.41",
+    "os": "win32",
+    "python_version": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+    "pytorch_version": "2.13.0+cu130",
+    "ram_free": 5493874688,
+    "ram_total": 33483378688,
+    "required_frontend_version": "1.49.6",
+    "required_templates_version": "0.11.41"
+  },
+  "recorded_date": "2026-12-06",
+  "python_unit_tests": {
+    "3.12.10": 130,
+    "3.13.5": 130
+  },
+  "test_server_stopped": true,
+  "new_report_visual_acceptance": "pending user verification; no browser control",
+  "source_sha256": {
+    "js/report.js": "d277619b50418860c95ba9ca25373cb5a1e4f4af84580169b3017a397500b60b",
+    "js/panel.js": "f7a9144e6f2467fbdd51fda6c3c367d9df7bf136146b5e8093715534751b4291",
+    "js/styles.css": "99307e664a8d20a57e2e599858549af8d5804b3175581fe91058898a16f469b1",
+    "tests/frontend.test.mjs": "a1a64fca092064506f399f865f9466b57fab72a162f84e95760925d8749118d8",
+    "tools/check_clean_install.py": "7429db4d9cd4fce611cc33402364edf22f2a33a0a42b41789045e14e1ac164d9"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "patch_version": "0.4.0rc3 frontend",
+  "backend_version_unchanged": "0.4.0rc2",
+  "backup": "D:\\面试Project\\项目\\ComfyUI_Anime_Prompt_Studio\\.runtime\\frontend_backup_8c17eac4ec",
+  "installed_plugin": "E:\\comfyui\\ComfyUI_windows_portable_nvidia_cu126\\ComfyUI_windows_portable\\ComfyUI\\custom_nodes\\ComfyUI_Anime_Prompt_Studio",
+  "files": {
+    "js/panel.js": {
+      "existed_before": true,
+      "before_sha256": "25cceb99c02d96000a854038dcbb4ba9c444f9476e2b042eff4346c042eec4a1",
+      "after_sha256": "f7a9144e6f2467fbdd51fda6c3c367d9df7bf136146b5e8093715534751b4291"
+    },
+    "js/styles.css": {
+      "existed_before": true,
+      "before_sha256": "852603d2673929122901fb6a80ac87dda5812785dd72b7c875ef8bc6790db753",
+      "after_sha256": "99307e664a8d20a57e2e599858549af8d5804b3175581fe91058898a16f469b1"
+    },
+    "js/report.js": {
+      "existed_before": false,
+      "before_sha256": null,
+      "after_sha256": "d277619b50418860c95ba9ca25373cb5a1e4f4af84580169b3017a397500b60b"
+    }
+  },
+  "served_frontend_hashes_verified": true
+}

@@ -24,4 +24,4 @@
 - [实测图片](validation_fb6b1dd852/images/aps_00001_.png)
 - [真实参数](validation_fb6b1dd852/Parameters.json)
 
-每个目录另有 Generation.json、执行历史和 Result.json，PNG 也嵌入了工作流。画布工作流需要先安装 APS 才能使用；当前 8188 实例未部署插件。相关模型文件不包含在本项目内，需用户本机已有同名模型。
+每个目录另有 Generation.json、执行历史和 Result.json，PNG 也嵌入了工作流。画布工作流需要先安装 APS 才能使用；独立出图测试时 8188 实例尚未部署插件，后续用户已安装 rc2 并完成[面板手工验收](../docs/MANUAL_ACCEPTANCE.md)。相关模型文件不包含在本项目内，需用户本机已有同名模型。
